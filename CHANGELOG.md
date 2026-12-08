@@ -16,6 +16,11 @@ Every release image is rebuilt daily from scratch to pick up Alpine and PHP secu
 - Shares created this way before the update cannot be told apart from normal ones: if the storage
   volume or a backup may have been copied, review the existing single file shares.
 
+### Dependencies
+- Laravel 12.75.0 (denial of service through numeric validation and JSON request bodies),
+  web-auth/webauthn-lib 5.3.18 (attestation chain validation bypass), spomky-labs/cbor-php 3.5.0,
+  spomky-labs/pki-framework 1.6.4, DOMPurify 3.5.1.
+
 ## [0.2.15-sec.7] - 2026-11-26
 
 ### Fixes
