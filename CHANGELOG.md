@@ -21,6 +21,28 @@ Every release image is rebuilt daily from scratch to pick up Alpine and PHP secu
   web-auth/webauthn-lib 5.3.18 (attestation chain validation bypass), spomky-labs/cbor-php 3.5.0,
   spomky-labs/pki-framework 1.6.4, DOMPurify 3.5.1.
 
+### Moving back to the official Erugo
+This release allows moving to the official [Erugo](https://github.com/ErugoOSS/Erugo) **only once the
+encryption of stored files has been merged and released there**
+([ErugoOSS/Erugo#366](https://github.com/ErugoOSS/Erugo/pull/366), still a draft). **Do not switch to an
+official release without it: your encrypted files would not be readable.**
+
+Tested from `0.2.15-sec.8` to the branch of that pull request, on test data: encrypted and plain shares,
+password protected shares, accounts with two-factor authentication and settings were kept.
+
+1. Back up the `storage` volume. **There is no way back**: once on the official version, multi file shares
+   are unpacked and `0.2.15-sec.8` cannot read them. To return, restore this backup.
+2. Keep the same `STORAGE_ENCRYPTION_KEY`.
+3. Remove `user: "1000:1000"`, `read_only` and `cap_drop`: the official image must start as root.
+4. Publish the port as `"9998:80"`; `ERUGO_PORT` is not read.
+5. Enter the trusted proxies again in the settings; `TRUSTED_PROXIES` is not read.
+6. Once started, run `docker compose exec -u erugo app php artisan convert-zipped-shares` (it also runs
+   every hour).
+7. `reset-2fa` is named `reset-two-factor`. Scripts signing in through the API with two-factor
+   authentication must be adapted.
+
+**Protections you lose**: the official version has neither ALTCHA nor the login IP allowlist.
+
 ## [0.2.15-sec.7] - 2026-11-26
 
 ### Fixes
