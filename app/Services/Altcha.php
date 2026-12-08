@@ -103,7 +103,7 @@ class Altcha
         }
 
         $expires = $this->expiresFromSalt($salt);
-        if ($expires === null || $expires < $now) {
+        if ($expires === null || $expires < $now || $expires > $now + self::TTL) {
             return false;
         }
 
@@ -129,16 +129,13 @@ class Altcha
         return hash_hmac('sha256', 'erugo-altcha', (string) config('app.key'));
     }
 
+    /**
+     * Only the exact shape built by createChallenge() is accepted: the hash covers
+     * salt + number as one string, so a looser parser would let digits move from the
+     * number into the expiry without changing the hash or the signature.
+     */
     private function expiresFromSalt(string $salt): ?int
     {
-        $query = parse_url('http://x/?' . (explode('?', $salt, 2)[1] ?? ''), PHP_URL_QUERY);
-        if (!is_string($query)) {
-            return null;
-        }
-
-        parse_str($query, $params);
-        $expires = $params['expires'] ?? null;
-
-        return is_string($expires) && ctype_digit($expires) ? (int) $expires : null;
+        return preg_match('/^[0-9a-f]{24}\?expires=(\d{10})$/D', $salt, $matches) ? (int) $matches[1] : null;
     }
 }

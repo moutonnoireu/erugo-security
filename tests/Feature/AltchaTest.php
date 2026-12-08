@@ -150,6 +150,25 @@ class AltchaTest extends TestCase
         $this->assertFalse($altcha->verify($this->solve($challenge)));
     }
 
+    public function test_digits_cannot_be_moved_from_the_number_into_the_expiry(): void
+    {
+        $this->enableAltcha();
+        $altcha = app(Altcha::class);
+
+        // The number needs two digits, the second not 0, to survive losing its first one.
+        do {
+            $challenge = $altcha->createChallenge();
+            $solution = json_decode(base64_decode($this->solve($challenge)), true);
+            $number = (string) $solution['number'];
+        } while (strlen($number) < 2 || $number[1] === '0');
+
+        $solution['salt'] .= $number[0];
+        $solution['number'] = (int) substr($number, 1);
+        $this->assertSame($challenge['challenge'], hash('sha256', $solution['salt'] . $solution['number']));
+
+        $this->assertFalse($altcha->verify(base64_encode(json_encode($solution))));
+    }
+
     public function test_forgot_password_and_registration_are_protected(): void
     {
         $this->enableAltcha();
