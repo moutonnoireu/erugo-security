@@ -6,6 +6,14 @@ version), `latest` (latest release), `edge` (current `php-fix` branch, not a rel
 
 Every release image is rebuilt daily from scratch to pick up Alpine and PHP security updates.
 
+## [Unreleased]
+
+### Security
+- **ALTCHA** (only when enabled): digits of a solved challenge's number could be moved into its expiry
+  without changing the hash or the signature, so the solution was accepted again after its expiry.
+  Affects every release with ALTCHA up to `0.2.15-sec.8`. The salt must now have the exact issued form,
+  and an expiry further ahead than the challenge lifetime is refused.
+
 ## [0.2.15-sec.8] - 2026-12-08
 
 ### Security
