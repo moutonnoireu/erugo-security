@@ -75,7 +75,8 @@ class StorageEncryption
 
     /**
      * Encrypt a file in place (written to a temporary file, then renamed).
-     * Already encrypted files are left alone.
+     * Already encrypted files are left alone: only for files this server
+     * wrote. Content from a user goes through protectUpload().
      */
     public function encryptFile(string $path): void
     {
@@ -83,6 +84,31 @@ class StorageEncryption
             return;
         }
 
+        $this->encrypt($path);
+    }
+
+    /**
+     * A file is taken to be encrypted when it starts with the magic, so an
+     * upload that starts with it (a ciphertext taken from the storage volume
+     * or a backup) is encrypted over again: it is then sent back exactly as
+     * uploaded, never decrypted. Returns false when there is no key to do so,
+     * and the upload must be refused.
+     */
+    public function protectUpload(string $path): bool
+    {
+        if (!self::isEncrypted($path)) {
+            return true;
+        }
+        if (!$this->hasKey()) {
+            return false;
+        }
+        $this->encrypt($path);
+
+        return true;
+    }
+
+    private function encrypt(string $path): void
+    {
         $key = $this->requireKey();
         clearstatcache(true, $path);
         $size = filesize($path);
@@ -135,14 +161,22 @@ class StorageEncryption
 
     /**
      * Decrypt a file in place (used to turn encryption off).
+     *
+     * Returns false, leaving the file encrypted, when its content itself
+     * starts with the magic (see protectUpload): decrypted, it would be taken
+     * for one of ours.
      */
-    public function decryptFile(string $path): void
+    public function decryptFile(string $path): bool
     {
         if (!self::isEncrypted($path)) {
-            return;
+            return true;
         }
 
         $reader = $this->open($path);
+        if ($reader->read(0, strlen(self::MAGIC)) === self::MAGIC) {
+            $reader->close();
+            return false;
+        }
         $tmp = $path . '.dec-tmp';
         $out = fopen($tmp, 'wb');
         try {
@@ -161,6 +195,8 @@ class StorageEncryption
             @unlink($tmp);
             throw new RuntimeException('Cannot replace file with its decrypted version: ' . $path);
         }
+
+        return true;
     }
 
     public function open(string $path): EncryptedFileReader

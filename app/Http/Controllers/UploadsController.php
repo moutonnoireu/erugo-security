@@ -226,6 +226,19 @@ class UploadsController extends Controller
       }
     }
 
+    // The file of a single file share is stored and sent as it is: one that
+    // looks encrypted must be wrapped first. Multi file shares are zipped, so
+    // their content is never taken for an encrypted file.
+    if ($fileCount === 1) {
+      $source = storage_path('app/' . $files->first()->temp_path);
+      if (!app(\App\Services\StorageEncryption::class)->protectUpload($source)) {
+        return response()->json([
+          'status' => 'error',
+          'message' => 'This file cannot be stored'
+        ], 422);
+      }
+    }
+
     // Create the share record
     $share = Share::create([
       'name' => $request->name,

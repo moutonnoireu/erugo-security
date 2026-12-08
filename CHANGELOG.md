@@ -6,6 +6,16 @@ version), `latest` (latest release), `edge` (current `php-fix` branch, not a rel
 
 Every release image is rebuilt daily from scratch to pick up Alpine and PHP security updates.
 
+## [0.2.15-sec.8] - 2026-12-08
+
+### Security
+- **Encryption of stored files**: an encrypted file copied from the storage volume or a backup and
+  uploaded again as a single file share was sent back decrypted. Affects `0.2.15-sec.1` to
+  `0.2.15-sec.7` when `STORAGE_ENCRYPTION_KEY` is set. Such an upload is now encrypted again and sent
+  back as uploaded (refused without a key).
+- Shares created this way before the update cannot be told apart from normal ones: if the storage
+  volume or a backup may have been copied, review the existing single file shares.
+
 ## [0.2.15-sec.7] - 2026-11-26
 
 ### Fixes

@@ -136,7 +136,11 @@ Artisan::command('decrypt-files', function () use ($shareFiles) {
             continue;
         }
         try {
-            $encryption->decryptFile($path);
+            if (!$encryption->decryptFile($path)) {
+                $failed++;
+                $this->error($path . ': left encrypted, its content is itself an encrypted file. Keep STORAGE_ENCRYPTION_KEY or delete the share.');
+                continue;
+            }
             $done++;
         } catch (\Throwable $e) {
             $failed++;
