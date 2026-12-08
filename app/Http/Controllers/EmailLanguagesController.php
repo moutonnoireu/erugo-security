@@ -52,7 +52,7 @@ class EmailLanguagesController extends Controller
 
   public function store(Request $request)
   {
-    $code = strtolower(trim((string) $request->input('code')));
+    $code = EmailTranslator::normalizeCode((string) $request->input('code'));
     $name = trim((string) $request->input('name'));
 
     if (!EmailTranslator::isValidCode($code)) {
@@ -61,7 +61,7 @@ class EmailLanguagesController extends Controller
     if ($name === '' || mb_strlen($name) > 40) {
       return $this->error('A language name of 1 to 40 characters is required.', 422);
     }
-    if (EmailTranslator::exists($code)) {
+    if (EmailTranslator::find($code) !== null) {
       return $this->error('This language already exists.', 409);
     }
 
@@ -123,7 +123,6 @@ class EmailLanguagesController extends Controller
       }
       @unlink(EmailTranslator::customPath($code));
     }
-    EmailTranslator::flush();
     return $this->index();
   }
 
@@ -146,7 +145,6 @@ class EmailLanguagesController extends Controller
       mkdir(dirname($path), 0755, true);
     }
     file_put_contents($path, json_encode($lines, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n");
-    EmailTranslator::flush();
   }
 
   private function error(string $message, int $status)

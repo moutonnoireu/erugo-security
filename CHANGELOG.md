@@ -6,6 +6,12 @@ version), `latest` (latest release), `edge` (current `php-fix` branch, not a rel
 
 Every release image is rebuilt daily from scratch to pick up Alpine and PHP security updates.
 
+## [Unreleased]
+
+### Fixed
+- **E-mail texts**: the queue worker kept the previous texts for up to an hour after an edit; texts missing
+  from a language now come from the English edited by the admin; codes such as `pt-BR` keep their case.
+
 ## [0.2.15-sec.9] - 2026-12-08
 
 ### Security
