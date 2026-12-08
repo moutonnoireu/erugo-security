@@ -6,7 +6,7 @@ version), `latest` (latest release), `edge` (current `php-fix` branch, not a rel
 
 Every release image is rebuilt daily from scratch to pick up Alpine and PHP security updates.
 
-## [Unreleased]
+## [0.2.15-sec.9] - 2026-12-08
 
 ### Security
 - **ALTCHA** (only when enabled): digits of a solved challenge's number could be moved into its expiry
