@@ -28,13 +28,11 @@ class EmailTemplatesTest extends TestCase
         $this->setSetting('application_name', 'Cabinet Exemple');
         $this->setSetting('application_url', 'https://partage.example.test');
         $this->setSetting('default_language', 'en');
-        EmailTranslator::flush();
     }
 
     protected function tearDown(): void
     {
         File::deleteDirectory(storage_path('templates'));
-        EmailTranslator::flush();
         parent::tearDown();
     }
 
@@ -42,7 +40,6 @@ class EmailTemplatesTest extends TestCase
     {
         Setting::updateOrCreate(['key' => $key], ['value' => $value, 'group' => 'system']);
         app(SettingsService::class)->clearCache();
-        EmailTranslator::flush();
     }
 
     private function share(string $ownerName = 'Marie Dupont'): Share
@@ -192,6 +189,40 @@ class EmailTemplatesTest extends TestCase
         $this->assertSame('Voir', EmailTranslator::t('share_created.button', [], 'fr'));
         $this->putJson('/api/email-languages/fr', ['lines' => ['share_created.button' => '']], $h)->assertOk();
         $this->assertSame('Consulter les fichiers', EmailTranslator::t('share_created.button', [], 'fr'));
+    }
+
+    public function test_texts_edited_by_another_process_are_used_at_once(): void
+    {
+        $this->assertSame('Consulter les fichiers', EmailTranslator::t('share_created.button', [], 'fr'));
+
+        // The queue worker never sees the admin request that writes the file.
+        File::ensureDirectoryExists(dirname(EmailTranslator::customPath('fr')));
+        File::put(EmailTranslator::customPath('fr'), json_encode(['share_created.button' => 'Voir']));
+
+        $this->assertSame('Voir', EmailTranslator::t('share_created.button', [], 'fr'));
+    }
+
+    public function test_edited_english_fills_the_gaps_of_other_languages(): void
+    {
+        $h = $this->bearer($this->admin());
+        $this->postJson('/api/email-languages', ['code' => 'de', 'name' => 'Deutsch'], $h)->assertOk();
+        $this->putJson('/api/email-languages/en', ['lines' => ['share_created.button' => 'Open the files']], $h)->assertOk();
+
+        $this->assertSame('Open the files', EmailTranslator::t('share_created.button', [], 'de'));
+        $this->assertSame('Consulter les fichiers', EmailTranslator::t('share_created.button', [], 'fr'));
+    }
+
+    public function test_language_code_keeps_the_case_of_its_region(): void
+    {
+        $h = $this->bearer($this->admin());
+        $this->postJson('/api/email-languages', ['code' => 'PT-BR', 'name' => 'Português'], $h)->assertOk();
+        $this->postJson('/api/email-languages', ['code' => 'pt-br', 'name' => 'Português'], $h)->assertStatus(409);
+
+        $this->assertSame(['pt-BR.json'], array_map('basename', File::files(storage_path('templates/lang'))));
+        foreach (['pt-BR', 'pt-br'] as $setting) {
+            $this->setSetting('default_language', $setting);
+            $this->assertSame('pt-BR', EmailTranslator::locale());
+        }
     }
 
     public function test_logo_and_plate_are_flattened_into_one_image(): void

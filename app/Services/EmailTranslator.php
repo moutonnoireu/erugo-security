@@ -16,8 +16,6 @@ class EmailTranslator
 {
   public const FALLBACK = 'en';
 
-  private static array $cache = [];
-
   public static function shippedPath(string $code): string
   {
     return base_path('lang/emails/' . $code . '.json');
@@ -33,17 +31,37 @@ class EmailTranslator
     return (bool) preg_match('/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/', $code);
   }
 
-  public static function flush(): void
+  /** `PT-br` becomes `pt-BR`: lower-case language, upper-case region, capitalised script. */
+  public static function normalizeCode(string $code): string
   {
-    self::$cache = [];
+    [$language, $subtag] = array_pad(explode('-', trim($code), 2), 2, null);
+    $language = strtolower($language);
+    if ($subtag === null) {
+      return $language;
+    }
+    return $language . '-' . (strlen($subtag) === 2 ? strtoupper($subtag) : ucfirst(strtolower($subtag)));
+  }
+
+  /** Code of the available language matching this one, whatever its case; an exact match wins. */
+  public static function find(string $code): ?string
+  {
+    $codes = self::codes();
+    if (in_array($code, $codes, true)) {
+      return $code;
+    }
+    foreach ($codes as $candidate) {
+      if (strcasecmp($candidate, $code) === 0) {
+        return $candidate;
+      }
+    }
+    return null;
   }
 
   /** Language of the instance, falling back to English when it has no file. */
   public static function locale(): string
   {
     $code = (string) (app(SettingsService::class)->get('default_language') ?? self::FALLBACK);
-    $code = strtolower(trim($code));
-    return self::isValidCode($code) && self::exists($code) ? $code : self::FALLBACK;
+    return self::find(trim($code)) ?? self::FALLBACK;
   }
 
   public static function exists(string $code): bool
@@ -66,23 +84,18 @@ class EmailTranslator
     return self::isValidCode($code) ? self::read(self::customPath($code)) : [];
   }
 
-  /** All strings of a language, English filling the gaps. */
+  /** All strings of a language, English (including the admin's edits of it) filling the gaps. */
   public static function lines(string $code): array
   {
-    if (!isset(self::$cache[$code])) {
-      $lines = self::read(self::shippedPath(self::FALLBACK));
-      if ($code !== self::FALLBACK && self::isValidCode($code)) {
-        $lines = array_merge($lines, self::read(self::shippedPath($code)), self::read(self::customPath($code)));
-      } else {
-        $lines = array_merge($lines, self::read(self::customPath(self::FALLBACK)));
-      }
-      self::$cache[$code] = $lines;
+    // Read on every call: the queue worker outlives the admin's edits.
+    $lines = array_merge(self::read(self::shippedPath(self::FALLBACK)), self::read(self::customPath(self::FALLBACK)));
+    if ($code !== self::FALLBACK && self::isValidCode($code)) {
+      $lines = array_merge($lines, self::read(self::shippedPath($code)), self::read(self::customPath($code)));
     }
-    return self::$cache[$code];
+    return $lines;
   }
 
-  /** Every available language as code => display name. */
-  public static function languages(): array
+  private static function codes(): array
   {
     $codes = [];
     foreach ([base_path('lang/emails'), storage_path('templates/lang')] as $dir) {
@@ -93,8 +106,14 @@ class EmailTranslator
         }
       }
     }
+    return array_keys($codes);
+  }
+
+  /** Every available language as code => display name. */
+  public static function languages(): array
+  {
     $languages = [];
-    foreach (array_keys($codes) as $code) {
+    foreach (self::codes() as $code) {
       $languages[$code] = self::lines($code)['_meta.name'] ?? $code;
     }
     ksort($languages);

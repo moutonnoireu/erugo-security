@@ -72,10 +72,12 @@ const run = async (action, success) => {
 
 const save = () => run(() => saveEmailLanguage(selected.value, edits.value), 'settings.emailLanguages.saved')
 const create = async () => {
-  const code = newCode.value.trim().toLowerCase()
+  const code = newCode.value.trim()
   await run(() => createEmailLanguage(code, newName.value.trim()), 'settings.emailLanguages.created')
-  if (data.value?.languages.some((l) => l.code === code)) {
-    selected.value = code
+  // The server normalises the case (pt-br is stored as pt-BR).
+  const created = data.value?.languages.find((l) => l.code.toLowerCase() === code.toLowerCase())
+  if (created) {
+    selected.value = created.code
     newCode.value = ''
     newName.value = ''
   }
